@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\Api\Property;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-
 class ChangeStatusController extends BaseController
 {
     /**
@@ -12,7 +9,7 @@ class ChangeStatusController extends BaseController
      */
     public function __invoke($id)
     {
-        $property = $this->service->changeStatus($id);
+        $property = $this->propertyService->changeStatus($id);
         
         return response()->json([
             'message' => 'status changed',

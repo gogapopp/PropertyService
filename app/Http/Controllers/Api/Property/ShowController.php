@@ -14,7 +14,7 @@ class ShowController extends BaseController
      */
     public function __invoke()
     {
-        $properties = $this->service->show();
+        $properties = $this->propertyService->show();
 
         return ShowResource::collection($properties);
     }

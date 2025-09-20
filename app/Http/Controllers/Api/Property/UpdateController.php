@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\Api\Property;
 
-use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UpdateRequest;
-use Illuminate\Http\Request;
 
 class UpdateController extends BaseController
 {
@@ -15,7 +13,7 @@ class UpdateController extends BaseController
     {
         $data = $request->validated();
         
-        $property = $this->service->update($id, $data);
+        $property = $this->propertyService->update($id, $data);
         
         return response()->json([
             'message' => 'property updated',

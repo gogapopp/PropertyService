@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Api\Property;
 
 use App\Http\Controllers\Controller;
-use App\Services\Property\Service;
-use Illuminate\Http\Request;
+use App\Services\PropertyService;
+use App\Services\CurrencyService;
 
 class BaseController extends Controller
 {
-    public $service;
+    public $propertyService;
+    public $currencyService;
 
-    public function __construct(Service $service)
+    public function __construct(PropertyService $propertyService, CurrencyService $currencyService)
     {
-        $this->service = $service;
+        $this->propertyService = $propertyService;
+        $this->currencyService = $currencyService;
     }
 }
