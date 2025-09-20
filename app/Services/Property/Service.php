@@ -44,4 +44,35 @@ class Service
     {
         return Property::all();
     }
+
+    public function search(array $params)
+    {
+        $query = Property::where('status', 'active');
+        
+        if (isset($params['property_type'])) {
+            $query->where('property_type', $params['property_type']);
+        }
+
+        if (isset($params['deal_type'])) {
+            $query->where('deal_type', $params['deal_type']);
+        }
+
+        if (isset($params['price_from'])) {
+            $query->where('price', '>=', $params['price_from']);
+        }
+
+        if (isset($params['price_to'])) {
+            $query->where('price', '<=', $params['price_to']);
+        }
+
+        if (isset($params['area_from'])) {
+            $query->where('area', '>=', $params['area_from']);
+        }
+
+        if (isset($params['area_to'])) {
+            $query->where('area', '<=', $params['area_to']);
+        }
+
+        return $query->get();
+    }
 }

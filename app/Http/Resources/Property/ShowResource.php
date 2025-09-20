@@ -16,7 +16,7 @@ class ShowResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'propetry_type' => $this->property_type,
+            'property_type' => $this->property_type,
             'deal_type' => $this->deal_type,
             'price' => $this->price,
             'currency' => $this->currency,
