@@ -32,8 +32,10 @@ class CreateRequest extends FormRequest
             'address' => 'required|string|max:255',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'images' => 'required|array',
-            'images.*' => 'required|string',
+            'images' => 'sometimes|array|min:1',
+            'images.*' => 'required|file|image|mimes:png,jpg,jpeg,webp|max:10240',
+            'watermark' => 'sometimes|file|image|mimes:png,jpg,jpeg,webp|max:10240',
+            'watermark_position' => 'sometimes|in:center,top-left,top-center,top-right,middle-left,middle-right,bottom-left,bottom-center,bottom-right',
         ];
     }
 

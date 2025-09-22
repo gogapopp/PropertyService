@@ -32,8 +32,9 @@ class UpdateRequest extends FormRequest
             'address' => 'sometimes|string|max:255',
             'latitude' => 'sometimes|numeric|between:-90,90',
             'longitude' => 'sometimes|numeric|between:-180,180',
-            'images' => 'sometimes|array',
-            'images.*' => 'required_with:images|string',
+            'status' => 'sometimes|in:active,inactive',
+            'images' => 'sometimes|array|min:1',
+            'images.*' => 'required_with:images|file|image|mimes:png,jpg,jpeg,webp|max:10240',
         ];
     }
 

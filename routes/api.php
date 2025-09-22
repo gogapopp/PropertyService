@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('property')->group(function () {
     Route::get('/', ShowController::class);
     Route::post('/', CreateController::class);
-    Route::put('/{id}', UpdateController::class);
+    Route::post('/{id}', UpdateController::class);
     Route::get('/search', SearchController::class);
     Route::patch('/status/{id}', ChangeStatusController::class);
 });

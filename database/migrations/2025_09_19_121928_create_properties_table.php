@@ -21,8 +21,12 @@ return new class extends Migration
             $table->enum('currency', ['RUB', 'USD', 'EUR', 'KZT', 'TRY', 'CNY', 'AED'])->nullable();
 
             $table->unsignedInteger('area')->nullable();
-            $table->json('images')->nullable();
             $table->enum('status', ['active', 'inactive'])->default('active');
+
+            $table->json('watermarked_images')->nullable();
+            $table->json('original_images')->nullable();
+            $table->string('watermark_path')->nullable();
+            $table->enum('watermark_position', ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom-right'])->default('center');
 
             $table->string('address')->nullable();
             $table->decimal('latitude', 10, 8)->nullable();
