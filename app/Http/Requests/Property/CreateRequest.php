@@ -35,7 +35,7 @@ class CreateRequest extends FormRequest
             'images' => 'sometimes|array|min:1',
             'images.*' => 'required|file|image|mimes:png,jpg,jpeg,webp|max:10240',
             'watermark' => 'sometimes|file|image|mimes:png,jpg,jpeg,webp|max:10240',
-            'watermark_position' => 'sometimes|in:center,top-left,top-center,top-right,middle-left,middle-right,bottom-left,bottom-center,bottom-right',
+            'watermark_position' => 'sometimes|in:top-left,top,top-right,center-left,center,center-right,bottom-left,bottom,bottom-right',
         ];
     }
 

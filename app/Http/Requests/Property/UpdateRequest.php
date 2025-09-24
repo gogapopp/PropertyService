@@ -34,7 +34,9 @@ class UpdateRequest extends FormRequest
             'longitude' => 'sometimes|numeric|between:-180,180',
             'status' => 'sometimes|in:active,inactive',
             'images' => 'sometimes|array|min:1',
-            'images.*' => 'required_with:images|file|image|mimes:png,jpg,jpeg,webp|max:10240',
+            'images.*' => 'required|file|image|mimes:png,jpg,jpeg,webp|max:10240',
+            'watermark' => 'sometimes|file|image|mimes:png,jpg,jpeg,webp|max:10240',
+            'watermark_position' => 'sometimes|in:top-left,top,top-right,center-left,center,center-right,bottom-left,bottom,bottom-right',
         ];
     }
 

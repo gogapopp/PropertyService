@@ -2,125 +2,193 @@
 
 namespace App\Services;
 
-use Illuminate\Http\UploadedFile;
-use Intervention\Image\Laravel\Facades\Image;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Laravel\Facades\Image;
+use Illuminate\Http\UploadedFile;
 
 class ImageService
 {
-    protected string $imagesPath = 'properties/images/';
-    protected string $watermarksPath = 'watermarks/';
-    
-    public function saveWatermark(UploadedFile $watermark): string
+    private const IMAGES_PATH = 'properties/images';
+    private const WATERMARKS_PATH = 'properties/watermarks';
+    private const PADDING = 20;
+
+
+    public function processImagesForCreate(?array $images = null, ?UploadedFile $watermark = null, string $watermarkPosition = 'center')
     {
-        $filename = 'watermark_' . time() . '.' . $watermark->getClientOriginalExtension();
-        $path = $this->watermarksPath . $filename;
+        $result = [
+            'original_images' => [],
+            'watermarked_images' => [],
+            'watermark_path' => null
+        ];
+
+        if ($watermark) {
+            $result['watermark_path'] = $this->saveWatermark($watermark);
+        }
+
+        if ($images) {
+            foreach ($images as $image) {
+                $originalPath = $this->saveOriginalImage($image);
+                $result['original_images'][] = $originalPath;
+
+                if ($result['watermark_path']) {
+                    $watermarkedPath = $this->addWatermarkToImage($originalPath, $result['watermark_path'], $watermarkPosition);
+                    $result['watermarked_images'][] = $watermarkedPath;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    public function processImagesForUpdate(array $currentData, ?array $images = null, ?UploadedFile $watermark = null, string $watermarkPosition = 'center') 
+    {
+        $result = [
+            'original_images' => $currentData['original_images'] ?? [],
+            'watermarked_images' => $currentData['watermarked_images'] ?? [],
+            'watermark_path' => $currentData['watermark_path'] ?? null
+        ];
+
+        if ($images) {
+            $this->deleteImages($result['original_images']);
+            $this->deleteImages($result['watermarked_images']);
+
+            $result['original_images'] = [];
+            $result['watermarked_images'] = [];
+
+            foreach ($images as $image) {
+                $originalPath = $this->saveOriginalImage($image);
+                $result['original_images'][] = $originalPath;
+            }
+        }
+
+        if ($watermark) {
+            if ($result['watermark_path']) {
+                $this->deleteFile($result['watermark_path']);
+            }
+
+            $result['watermark_path'] = $this->saveWatermark($watermark);
+
+            $this->deleteImages($result['watermarked_images']);
+            $result['watermarked_images'] = [];
+        }
+
+        if ($result['watermark_path'] && !empty($result['original_images'])) {
+            foreach ($result['original_images'] as $originalPath) {
+                $watermarkedPath = $this->addWatermarkToImage($originalPath, $result['watermark_path'], $watermarkPosition);
+                $result['watermarked_images'][] = $watermarkedPath;
+            }
+        }
+
+        return $result;
+    }
+
+    public function deleteAllPropertyImages(?array $originalImages = null, ?array $watermarkedImages = null, ?string $watermarkPath = null)
+    {
+        if ($originalImages) {
+            $this->deleteImages($originalImages);
+        }
+
+        if ($watermarkedImages) {
+            $this->deleteImages($watermarkedImages);
+        }
+
+        if ($watermarkPath) {
+            $this->deleteFile($watermarkPath);
+        }
+    }
+
+    private function saveOriginalImage(UploadedFile $image)
+    {
+        $fileName = uniqid() . '_' . time() . '.' . $image->getClientOriginalExtension();
+        $path = self::IMAGES_PATH . '/originals/' . $fileName;
         
-        $this->ensureDirectoryExists($this->watermarksPath);
-        
-        $fullPath = storage_path('app/public/' . $path);
-        $watermark->move(dirname($fullPath), basename($fullPath));
-        
+        Storage::disk('public')->putFileAs(
+            self::IMAGES_PATH . '/originals',
+            $image,
+            $fileName
+        );
+
         return $path;
     }
 
-    public function processImagesWithWatermark(array $images, ?string $watermarkPath, string $position = 'center'): array
+    private function saveWatermark(UploadedFile $watermark)
     {
-        if (empty($images)) {
-            return [];
-        }
+        $fileName = uniqid() . '_watermark_' . time() . '.' . $watermark->getClientOriginalExtension();
+        $path = self::WATERMARKS_PATH . '/' . $fileName;
+        
+        Storage::disk('public')->putFileAs(
+            self::WATERMARKS_PATH,
+            $watermark,
+            $fileName
+        );
 
-        $this->ensureDirectoryExists($this->imagesPath);
-        $processedImages = [];
-
-        foreach ($images as $image) {
-            if (!$image instanceof UploadedFile || !$image->isValid()) {
-                continue;
-            }
-
-            $filename = 'image_' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
-            $imagePath = $this->imagesPath . $filename;
-            $fullImagePath = storage_path('app/public/' . $imagePath);
-            
-            $image->move(dirname($fullImagePath), basename($fullImagePath));
-            
-            if ($watermarkPath) {
-                $this->addWatermarkToImage($imagePath, $watermarkPath, $position);
-            }
-            
-            $processedImages[] = $imagePath;
-        }
-
-        return $processedImages;
+        return $path;
     }
 
-    public function addWatermarkToImage(string $imagePath, string $watermarkPath, string $position): void
+    private function addWatermarkToImage(string $originalImagePath, string $watermarkPath, string $position = 'center')
     {
-        $fullImagePath = storage_path('app/public/' . $imagePath);
-        $fullWatermarkPath = storage_path('app/public/' . $watermarkPath);
-        
-        $image = Image::read($fullImagePath);
-        $watermark = Image::read($fullWatermarkPath);
-        
-        $watermarkWidth = (int)($image->width() * 0.3);
-        $watermark = $watermark->scale(width: $watermarkWidth);
-        
-        [$x, $y] = $this->getWatermarkCoordinates($image, $watermark, $position);
-        
-        $image->place($watermark, 'top-left', (int)$x, (int)$y, 100);
-        
-        $image->save($fullImagePath, 95);            
-    }
+        $originalFullPath = Storage::disk('public')->path($originalImagePath);
+        $watermarkFullPath = Storage::disk('public')->path($watermarkPath);
 
-    private function getWatermarkCoordinates($image, $watermark, string $position): array
-    {
-        $padding = 30;
+        $image = Image::read($originalFullPath);
+        $watermark = Image::read($watermarkFullPath);
+
         $imageWidth = $image->width();
         $imageHeight = $image->height();
         $watermarkWidth = $watermark->width();
         $watermarkHeight = $watermark->height();
-        
-        return match ($position) {
+
+        [$x, $y] = $this->calculateWatermarkPosition($position, $imageWidth, $imageHeight, $watermarkWidth, $watermarkHeight);
+
+        $image->place($watermark, 'top-left', $x, $y);
+
+        $fileName = uniqid() . '_watermarked_' . time() . '.jpg';
+        $watermarkedPath = self::IMAGES_PATH . '/watermarked/' . $fileName;
+        $watermarkedFullPath = Storage::disk('public')->path($watermarkedPath);
+
+        $directory = dirname($watermarkedFullPath);
+        if (!File::exists($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        $image->save($watermarkedFullPath);
+
+        return $watermarkedPath;
+    }
+
+    private function calculateWatermarkPosition(string $position, int $imageWidth, int $imageHeight, int $watermarkWidth, int $watermarkHeight)
+    {
+        $padding = self::PADDING; 
+
+        return match($position) {
             'top-left' => [$padding, $padding],
-            'top-center' => [($imageWidth - $watermarkWidth) / 2, $padding],
+            'top' => [($imageWidth - $watermarkWidth) / 2, $padding],
             'top-right' => [$imageWidth - $watermarkWidth - $padding, $padding],
 
-            'middle-left' => [$padding, ($imageHeight - $watermarkHeight) / 2],
+            'center-left' => [$padding, ($imageHeight - $watermarkHeight) / 2],
             'center' => [($imageWidth - $watermarkWidth) / 2, ($imageHeight - $watermarkHeight) / 2],
-            'middle-right' => [$imageWidth - $watermarkWidth - $padding, ($imageHeight - $watermarkHeight) / 2],
+            'center-right' => [$imageWidth - $watermarkWidth - $padding, ($imageHeight - $watermarkHeight) / 2],
 
             'bottom-left' => [$padding, $imageHeight - $watermarkHeight - $padding],
-            'bottom-center' => [($imageWidth - $watermarkWidth) / 2, $imageHeight - $watermarkHeight - $padding],
+            'bottom' => [($imageWidth - $watermarkWidth) / 2, $imageHeight - $watermarkHeight - $padding],
             'bottom-right' => [$imageWidth - $watermarkWidth - $padding, $imageHeight - $watermarkHeight - $padding],
 
-            default => [($imageWidth - $watermarkWidth) / 2, ($imageHeight - $watermarkHeight) / 2]
+            default => [($imageWidth - $watermarkWidth) / 2, ($imageHeight - $watermarkHeight) / 2], 
         };
     }
 
-    public function deleteImages(array $images)
+    private function deleteImages(array $imagePaths)
     {
-        foreach ($images as $image) {
-            $fullPath = storage_path('app/public/' . $image);
-            if (File::exists($fullPath)) {
-                File::delete($fullPath);
-            }
+        foreach ($imagePaths as $path) {
+            $this->deleteFile($path);
         }
     }
 
-    public function deleteWatermark(string $watermarkPath)
+    private function deleteFile(string $path)
     {
-        $fullPath = storage_path('app/public/' . $watermarkPath);
-        if (File::exists($fullPath)) {
-            File::delete($fullPath);
-        }
-    }
-
-    private function ensureDirectoryExists(string $path)
-    {
-        $fullPath = storage_path('app/public/' . $path);
-        if (!File::exists($fullPath)) {
-            File::makeDirectory($fullPath, 0755, true);
+        if (Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
         }
     }
 }
